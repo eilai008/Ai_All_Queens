@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Debug Page</title>
+<style>
+body { font-family: sans-serif; padding: 20px; font-size: 16px; }
+button { padding: 15px 25px; font-size: 18px; margin: 10px; display: block; width: 100%; }
+#log { background: #111; color: #0f0; padding: 15px; margin-top: 20px; 
+       min-height: 200px; white-space: pre-wrap; font-size: 13px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h2>Mobile Debug</h2>
+<button id="btn1">Test 1: Button tap works?</button>
+<button id="btn2">Test 2: Fetch /stats works?</button>
+<button id="btn3">Test 3: Fetch /new_game works?</button>
+<div id="log">Tap a button to test...\n</div>
+
+<script>
+function log(msg) {
+    document.getElementById('log').textContent += '\n' + new Date().toLocaleTimeString() + ' ' + msg;
+}
+
+window.onerror = (msg, src, line) => log('JS ERROR: ' + msg + ' (line ' + line + ')');
+
+document.getElementById('btn1').addEventListener('click', () => {
+    log('✅ Button click works fine');
+});
+
+document.getElementById('btn2').addEventListener('click', async () => {
+    log('Fetching /stats...');
+    try {
+        const res = await fetch(window.location.origin + '/stats');
+        log('Status: ' + res.status);
+        const data = await res.json();
+        log('✅ Stats OK: ' + JSON.stringify(data).slice(0, 100));
+    } catch(e) {
+        log('❌ Error: ' + e.message);
+    }
+});
+
+document.getElementById('btn3').addEventListener('click', async () => {
+    log('Fetching /new_game...');
+    try {
+        const res = await fetch(window.location.origin + '/new_game', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-KEY': 'my-secret-key' }
+        });
+        log('Status: ' + res.status);
+        const data = await res.json();
+        log('✅ new_game OK: ' + JSON.stringify(data));
+    } catch(e) {
+        log('❌ Error: ' + e.message);
+    }
+});
+
+log('Page loaded. Origin: ' + window.location.origin);
+log('UserAgent: ' + navigator.userAgent.slice(0, 80));
+</script>
+</body>
+</html>

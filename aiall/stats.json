@@ -1,0 +1,27 @@
+{
+  "0": {
+    "wins": 15,
+    "losses": 5,
+    "draws": 0
+  },
+  "1": {
+    "wins": 8,
+    "losses": 3,
+    "draws": 0
+  },
+  "2": {
+    "wins": 16,
+    "losses": 17,
+    "draws": 0
+  },
+  "3": {
+    "wins": 3,
+    "losses": 2,
+    "draws": 0
+  },
+  "4": {
+    "wins": 2,
+    "losses": 3,
+    "draws": 0
+  }
+}

@@ -1,0 +1,37 @@
+
+----------------------------------------
+  MODEL OVERVIEW
+----------------------------------------
+Name         : model5
+Type         : Sequential
+Total params : 106,305
+Input shape  : (None, 5, 5, 1)
+Output shape : (None, 1)
+
+----------------------------------------
+  TRAINING SETTINGS
+----------------------------------------
+Optimizer    : Adam
+Learning rate: 0.005
+Loss         : weighted_mse  (weight 0.2 for y==0, 1.0 otherwise)
+Epochs       : 12
+Batch size   : 65,536
+Steps/epoch  : 434
+Val steps    : 54
+TRAIN_RATIO  : 0.8
+VAL_RATIO    : 0.1
+TEST_RATIO   : 0.1
+Dataset size : 35,607,100
+Precision    : mixed_float16
+Metrics      : loss, mse
+
+----------------------------------------
+  LAYERS
+----------------------------------------
+[00] Conv2D               | params:    1,088 | filters=64, kernel_size=(4, 4), activation=relu, padding=same | out=(None, 5, 5, 64)
+[01] Flatten              | params:        0 | out=(None, 1600)
+[02] Dense                | params:  102,464 | units=64, activation=tanh | out=(None, 64)
+[03] Dense                | params:    2,080 | units=32, activation=relu | out=(None, 32)
+[04] Dense                | params:      528 | units=16, activation=sigmoid | out=(None, 16)
+[05] Dense                | params:      136 | units=8, activation=sigmoid | out=(None, 8)
+[06] Dense                | params:        9 | units=1, activation=tanh | out=(None, 1)

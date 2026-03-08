@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin — Server Logs</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+        header {
+            background: #161b22;
+            border-bottom: 1px solid #30363d;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        header h1 { font-size: 18px; color: #f0f6fc; }
+        .header-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .badge {
+            font-size: 12px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #8b949e;
+        }
+        .toolbar {
+            padding: 10px 20px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            background: #161b22;
+            border-bottom: 1px solid #30363d;
+        }
+        .filter-btn {
+            padding: 5px 14px;
+            font-size: 12px;
+            border-radius: 6px;
+            border: 1px solid #30363d;
+            background: #21262d;
+            color: #8b949e;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .filter-btn:hover { border-color: #58a6ff; color: #58a6ff; }
+        .filter-btn.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+        #searchBox {
+            padding: 5px 12px;
+            font-size: 12px;
+            border-radius: 6px;
+            border: 1px solid #30363d;
+            background: #0d1117;
+            color: #c9d1d9;
+            width: 200px;
+        }
+        #searchBox:focus { outline: none; border-color: #58a6ff; }
+        .clear-btn {
+            padding: 5px 14px;
+            font-size: 12px;
+            border-radius: 6px;
+            border: 1px solid #da3633;
+            background: transparent;
+            color: #da3633;
+            cursor: pointer;
+            margin-left: auto;
+        }
+        .clear-btn:hover { background: #da3633; color: #fff; }
+        #logContainer {
+            padding: 12px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-height: calc(100vh - 130px);
+            overflow-y: auto;
+        }
+        .log-entry {
+            display: grid;
+            grid-template-columns: 80px 60px 140px 60px 1fr;
+            gap: 10px;
+            align-items: start;
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            background: #161b22;
+            border: 1px solid #21262d;
+            transition: border-color 0.1s;
+            font-family: monospace;
+        }
+        .log-entry:hover { border-color: #30363d; }
+        .log-time { color: #8b949e; white-space: nowrap; }
+        .log-method { font-weight: bold; }
+        .method-GET  { color: #3fb950; }
+        .method-POST { color: #58a6ff; }
+        .method-other { color: #d29922; }
+        .log-path { color: #c9d1d9; word-break: break-all; }
+        .log-status { font-weight: bold; text-align: center; border-radius: 4px; padding: 1px 6px; }
+        .status-2xx { color: #3fb950; }
+        .status-3xx { color: #d29922; }
+        .status-4xx { color: #f85149; }
+        .status-5xx { color: #ff7b72; }
+        .log-ip { color: #6e7681; }
+        .log-body {
+            grid-column: 1 / -1;
+            background: #0d1117;
+            border-radius: 4px;
+            padding: 6px 8px;
+            color: #79c0ff;
+            font-size: 11px;
+            margin-top: 2px;
+            word-break: break-all;
+            display: none;
+        }
+        .log-entry.expanded .log-body { display: block; }
+        .log-entry.has-body { cursor: pointer; }
+        .empty-state {
+            text-align: center;
+            color: #6e7681;
+            padding: 60px 20px;
+            font-size: 14px;
+        }
+        #countBadge { transition: all 0.2s; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🖥️ Server Logs</h1>
+    <div class="header-right">
+        <span class="badge" id="countBadge">0 entries</span>
+        <span class="badge" id="lastUpdate">never</span>
+    </div>
+</header>
+
+<div class="toolbar">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="GET">GET</button>
+    <button class="filter-btn" data-filter="POST">POST</button>
+    <button class="filter-btn" data-filter="4xx">4xx Errors</button>
+    <button class="filter-btn" data-filter="5xx">5xx Errors</button>
+    <input type="text" id="searchBox" placeholder="Search path or IP...">
+    <button class="filter-btn" id="fetchBtn">⟳ Fetch Logs</button>
+    <button class="clear-btn" id="clearBtn">Clear Logs</button>
+</div>
+
+<div id="logContainer">
+    <div class="empty-state">Loading logs...</div>
+</div>
+
+<script>
+    let allLogs = [];
+    let activeFilter = "all";
+    let searchTerm = "";
+
+    // Check auth first
+    async function checkAuth() {
+        const res = await fetch("/admin", { method: "HEAD" }).catch(() => null);
+        // If we're here, we're already authenticated (server served this page)
+    }
+
+    async function fetchLogs() {
+        try {
+            const res = await fetch("/admin/logs");
+            if (res.status === 403) {
+                window.location.href = "/";
+                return;
+            }
+            if (!res.ok) return;
+            allLogs = await res.json();
+            renderLogs();
+            document.getElementById("lastUpdate").textContent =
+                "updated " + new Date().toLocaleTimeString();
+        } catch (e) {
+            console.error("fetch logs failed:", e);
+        }
+    }
+
+    function renderLogs() {
+        const container = document.getElementById("logContainer");
+        let filtered = allLogs;
+
+        if (activeFilter === "GET")  filtered = filtered.filter(l => l.method === "GET");
+        if (activeFilter === "POST") filtered = filtered.filter(l => l.method === "POST");
+        if (activeFilter === "4xx")  filtered = filtered.filter(l => l.status >= 400 && l.status < 500);
+        if (activeFilter === "5xx")  filtered = filtered.filter(l => l.status >= 500);
+        if (searchTerm) {
+            const t = searchTerm.toLowerCase();
+            filtered = filtered.filter(l =>
+                l.path.toLowerCase().includes(t) || l.ip.toLowerCase().includes(t)
+            );
+        }
+
+        document.getElementById("countBadge").textContent = allLogs.length + " entries";
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<div class="empty-state">No logs match your filter.</div>';
+            return;
+        }
+
+        // Show newest first
+        const reversed = [...filtered].reverse();
+        container.innerHTML = "";
+        reversed.forEach(log => {
+            const entry = document.createElement("div");
+            const hasBody = log.body && log.body !== "{}";
+            entry.className = "log-entry" + (hasBody ? " has-body" : "");
+
+            const methodClass = log.method === "GET" ? "method-GET" :
+                                log.method === "POST" ? "method-POST" : "method-other";
+            const statusClass = log.status >= 500 ? "status-5xx" :
+                                log.status >= 400 ? "status-4xx" :
+                                log.status >= 300 ? "status-3xx" : "status-2xx";
+
+            entry.innerHTML = `
+                <span class="log-time">${log.time}</span>
+                <span class="log-method ${methodClass}">${log.method}</span>
+                <span class="log-path" title="${log.path}">${truncatePath(log.path)}</span>
+                <span class="log-status ${statusClass}">${log.status}</span>
+                <span class="log-ip">${log.ip}</span>
+                ${hasBody ? `<div class="log-body">${formatBody(log.body)}</div>` : ""}
+            `;
+
+            if (hasBody) {
+                entry.addEventListener("click", () => entry.classList.toggle("expanded"));
+            }
+            container.appendChild(entry);
+        });
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+    function formatBody(str) {
+    try {
+        const obj = JSON.parse(str);
+
+        // If it has a board array, render it as a mini board
+        if (obj.board && Array.isArray(obj.board)) {
+            const pieces = { 0: "·", 1: "⚪", 2: "⚫" };
+            const turnText = obj.turn === 1 ? "AI (White)" : "Player (Black)";
+            const winnerText = obj.winner ? " 🏆 Winner: " + (obj.winner === 1 ? "AI" : obj.winner === 2 ? "Player" : "Draw") : "";
+
+            let board = '<div style="font-size:13px; line-height:1.6; margin-bottom:4px;">Turn: ' + turnText + winnerText + '</div>';
+            board += '<table style="border-collapse:collapse; margin-bottom:6px;">';
+            obj.board.forEach(row => {
+                board += "<tr>";
+                row.forEach(cell => {
+                    board += `<td style="
+                        width:20px; height:20px;
+                        text-align:center; line-height:20px;
+                        background:#2d5a2d;
+                        border:1px solid #1a3d1a;
+                        font-size:13px;
+                    ">${pieces[cell] || "·"}</td>`;
+                });
+                board += "</tr>";
+            });
+            board += "</table>";
+            return board;
+        }
+
+        // Otherwise pretty print JSON
+        return "<pre>" + escapeHtml(JSON.stringify(obj, null, 2)) + "</pre>";
+    } catch {
+        return escapeHtml(str);
+    }
+}
+    function truncatePath(path) {
+    // Shorten UUIDs like /state/6d6fc34d-d915-45cf-9013-56d19b510ca1
+    // to /state/6d6fc34d...
+    return path.replace(
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+        m => m.slice(0, 8) + "…"
+    );
+}
+    // Filter buttons
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            activeFilter = btn.dataset.filter;
+            renderLogs();
+        });
+    });
+
+    // Search
+    document.getElementById("searchBox").addEventListener("input", (e) => {
+        searchTerm = e.target.value;
+        renderLogs();
+    });
+    // Fetch
+    document.getElementById("fetchBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("fetchBtn");
+    btn.textContent = "Loading...";
+    btn.style.opacity = "0.5";
+    await fetchLogs();
+    btn.textContent = "⟳ Fetch Logs";
+    btn.style.opacity = "";
+    });
+    // Clear
+    document.getElementById("clearBtn").addEventListener("click", async () => {
+        if (!confirm("Clear all logs?")) return;
+        await fetch("/admin/logs/clear", { method: "POST" });
+        allLogs = [];
+        renderLogs();
+    });
+
+    // Poll every 3 seconds
+    fetchLogs();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+
+----------------------------------------
+  MODEL OVERVIEW
+----------------------------------------
+Name         : modle6
+Type         : CNN
+Input shape  : (None, 5, 5, 1)
+Output shape : (None, 1)
+
+----------------------------------------
+  TRAINING SETTINGS
+----------------------------------------
+Optimizer    : LossScaleOptimizer
+Learning rate: 0.008
+MSE function : 0.2 to boards with 0
+Epochs       : 10
+TRAIN_RATIO  : 0.7
+VAL_RATIO    : 0.15
+TEST_RATIO   : 0.15
+BATCH_SIZE   : 65536
+Metrics      : loss, mse
+
+----------------------------------------
+  LAYERS
+----------------------------------------
+[00] Conv2D               | filters=32, kernel_size=(4, 4), activation=tanh | out=(None, 5, 5, 32)
+[01] Flatten              | out=(None, 800)
+[02] Dense                | units=64, activation=tanh | out=(None, 64)
+[03] Dense                | units=16, activation=tanh | out=(None, 16)
+[04] Dense                | units=8, activation=tanh | out=(None, 8)
+[05] Dense                | units=1, activation=tanh | out=(None, 1)

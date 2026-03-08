@@ -1,0 +1,12 @@
+.idea/
+aiall/model*/
+aiall/modle*/
+models/
+*.npy
+*.db
+__pycache__/
+*.pyc
+.venv/
+venv/
+.venv2/
+aiall/export.json

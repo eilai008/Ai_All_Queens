@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>5x5 Game</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/script.js?v=2" defer></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100dvh;
+            background-color: #f0f0f0;
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            padding: 12px;
+            overflow-x: hidden;
+        }
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            max-width: 480px;
+        }
+        h1 { font-size: clamp(18px, 5vw, 28px); color: #222; }
+        #turnIndicator { font-size: clamp(13px, 4vw, 18px); font-weight: bold; color: #333; min-height: 20px; }
+        #thinkingIndicator { font-size: clamp(11px, 3vw, 14px); color: #666; font-style: italic; min-height: 16px; }
+        #board {
+            display: grid;
+            grid-template-columns: repeat(5, var(--cell-size, 60px));
+            grid-template-rows: repeat(5, var(--cell-size, 60px));
+            border: 2px solid #333;
+            background-color: #387038;
+            gap: 2px;
+            padding: 2px;
+            transition: opacity 0.2s;
+            flex-shrink: 0;
+        }
+        .cell {
+            width: var(--cell-size, 60px);
+            height: var(--cell-size, 60px);
+            background-color: #4a8c4a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: calc(var(--cell-size, 60px) * 0.55);
+            cursor: pointer;
+            border: 1px solid #2d5a2d;
+            transition: background-color 0.15s;
+            user-select: none;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .cell:hover  { background-color: #5aa85a; }
+        .cell:active { background-color: #6bba6b; }
+        .controls { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+        .control-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+        .control-row label { font-weight: bold; font-size: clamp(13px, 3.5vw, 15px); white-space: nowrap; width: 75px; text-align: right; flex-shrink: 0; }
+        select {
+            flex: 1; padding: 10px 8px;
+            font-size: 16px; /* must be ≥16px to prevent iOS zoom */
+            border: 2px solid #555; border-radius: 6px;
+            background-color: #fff; cursor: pointer; min-width: 0;
+        }
+        select:focus { outline: none; border-color: #387038; }
+        select:disabled { opacity: 0.45; pointer-events: none; }
+        .btn-row { display: flex; gap: 8px; width: 100%; }
+        button {
+            flex: 1; padding: 12px 8px;
+            font-size: clamp(13px, 3.5vw, 15px);
+            background-color: #ddd; border: 2px solid #555;
+            border-radius: 6px; cursor: pointer;
+            transition: background-color 0.15s, opacity 0.15s;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        button:hover:not(:disabled)  { background-color: #bbb; }
+        button:active:not(:disabled) { background-color: #aaa; }
+        button:disabled { opacity: 0.45; pointer-events: none; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+        .modal-overlay.open { display: flex; }
+        .modal-box { background: #fff; border: 2px solid #333; border-radius: 10px; padding: 20px; max-width: 440px; width: 100%; text-align: left; box-shadow: 0 8px 32px rgba(0,0,0,0.25); max-height: 85vh; overflow-y: auto; }
+        .modal-box h2 { font-size: clamp(16px, 5vw, 22px); margin-bottom: 12px; color: #222; }
+        .modal-box p  { font-size: clamp(12px, 3.5vw, 15px); color: #333; line-height: 1.6; margin-bottom: 10px; }
+        .modal-box ul { padding-left: 18px; margin-bottom: 10px; }
+        .modal-box li { font-size: clamp(12px, 3.5vw, 15px); color: #333; line-height: 1.8; }
+        .modal-close { margin-top: 14px; width: 100%; padding: 12px; font-size: clamp(13px, 4vw, 15px); background-color: #387038; color: #fff; border: none; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+        .modal-close:hover { background-color: #2d5a2d; }
+        #statsPanel { background: #fff; border: 2px solid #333; border-radius: 10px; padding: 12px 14px; width: 100%; }
+        #statsPanel h3 { font-size: clamp(13px, 4vw, 17px); margin-bottom: 10px; color: #222; }
+        .stats-table { width: 100%; border-collapse: collapse; font-size: clamp(11px, 3vw, 14px); }
+        .stats-table th { text-align: left; padding: 4px 6px; color: #555; border-bottom: 1px solid #ddd; font-weight: bold; }
+        .stats-table td { padding: 5px 6px; color: #333; border-bottom: 1px solid #f0f0f0; }
+        .stats-table tr:last-child td { border-bottom: none; }
+        .win-cell  { color: #2d7a2d; font-weight: bold; }
+        .loss-cell { color: #a33;    font-weight: bold; }
+        .draw-cell { color: #888;    font-weight: bold; }
+        .active-model td { background-color: #f0f8f0; }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>5x5 Game</h1>
+        <p id="turnIndicator"></p>
+        <div id="board"></div>
+        <p id="thinkingIndicator"></p>
+        <div class="controls">
+            <div class="control-row">
+                <label>Model:</label>
+                <select id="modelSelect">
+                    <option value="0">Model 1</option>
+                    <option value="1">Model 2</option>
+                    <option value="2">Model 3</option>
+                    <option value="3">Model 4</option>
+                    <option value="4">Model 5</option>
+                </select>
+            </div>
+            <div class="control-row">
+                <label>Difficulty:</label>
+                <select id="difficultySelect">
+                    <option value="0">Best move</option>
+                    <option value="1">2nd best</option>
+                    <option value="2">3rd best</option>
+                    <option value="3">4th best</option>
+                    <option value="4">5th best</option>
+                </select>
+            </div>
+            <div class="btn-row">
+                <button id="restartBtn">Restart</button>
+                <button id="rulesBtn" class="rules-exempt">How to Play</button>
+                <button id="refreshBtn">Refresh Stats</button>
+            </div>
+        </div>
+        <div id="statsPanel">
+            <h3>📊 Model Stats</h3>
+            <table class="stats-table">
+                <thead>
+                    <tr>
+                        <th>Model</th>
+                        <th class="win-cell">W</th>
+                        <th class="loss-cell">L</th>
+                        <th class="draw-cell">D</th>
+                        <th>Win%</th>
+                    </tr>
+                </thead>
+                <tbody id="statsBody">
+                    <tr><td colspan="5" style="color:#999;padding:8px;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div style="text-align:center; padding: 8px;">
+        <button id="devSignBtn" class="rules-exempt"style="flex:none; font-size:11px; padding:4px 12px; opacity:0.4; background:none; border:1px solid #aaa; color:#888; border-radius:4px; width:auto;">dev sign in</button>
+    </div>
+    <div style="text-align:center; padding: 8px;" id="devsign" class="modal-overlay">
+        <div class="modal-box">
+            <h2>dev sign in</h2>
+            <address>+972535225211</address>
+            <label>Username</label>
+            <br>
+            <input type="text" id ="user">
+            <br>
+            <label>Password</label>
+            <br>
+            <input type="password" id = "pass">
+            <br>
+            <button id="sign" class="modal-close rules-exempt">sign</button>
+            <button id="dev" class="modal-close rules-exempt">exit</button>
+        </div>
+    </div>
+    <div id="rulesModal" class="modal-overlay">
+        <div class="modal-box">
+            <h2>📖 How to Play</h2>
+            <p><strong>Goal:</strong> Be the first to line up 4 of your pieces in a row — horizontally, vertically, or diagonally.</p>
+            <p><strong>Setup:</strong></p>
+            <ul>
+                <li>You play as ⚫ Black, the AI plays as ⚪ White.</li>
+                <li>Each player starts with 6 pieces on opposite edges of the board.</li>
+                <li>The AI always moves first.</li>
+            </ul>
+            <p><strong>Movement:</strong></p>
+            <ul>
+                <li>Tap a piece to select it — legal moves highlight in green.</li>
+                <li>Pieces slide any number of squares in 8 directions, but can't jump over others.</li>
+                <li>Tap a highlighted square to move there.</li>
+            </ul>
+            <p><strong>Winning:</strong> Get 4 in a line to win!</p>
+            <button id="rulesCloseBtn" class="modal-close rules-exempt">Got it!</button>
+        </div>
+    </div>
+
+    <script>
+        // Set board cell size from JS so it always fits the screen — no CSS overflow possible
+        function setCellSize() {
+            const pad = 24;
+            const max = 480;
+            const available = Math.min(window.innerWidth - pad, max);
+            const cellSize = Math.floor((available - 4 - 8 - 4) / 5);
+            document.documentElement.style.setProperty('--cell-size', cellSize + 'px');
+        }
+        setCellSize();
+        window.addEventListener('resize', setCellSize);
+    </script>
+</body>
+</html>
